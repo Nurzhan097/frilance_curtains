@@ -32,7 +32,7 @@ const App = () => {
   const [editingPoint, setEditingPoint] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [showVehicleStatus, setShowVehicleStatus] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
 
   const mapRef = useRef();
 
@@ -228,72 +228,70 @@ const App = () => {
         </svg>
       </button>
 
-      <main className="h-full">
-        <div className="relative w-full h-full">
-          {/* КАРТА */}
-          <div className="absolute inset-0">
-            <BaseMap
-              ref={mapRef}
-              points={visiblePoints}
-              routeRequest={routeRequest}
-              directions={directions}
-              onDirectionsChange={handleDirectionsChange}
-              onPointClick={handleMarkerClick}
-              onMapClickWithAddress={handleMapClickWithAddress}
-              editingPointId={editingPoint?.id}
-              onPointDragEnd={handlePointDragEnd}
-              onMapIdle={handleMapIdle}
+      <div className="relative w-full h-full">
+        {/* КАРТА */}
+        <div className="absolute inset-0">
+          <BaseMap
+            ref={mapRef}
+            points={visiblePoints}
+            routeRequest={routeRequest}
+            directions={directions}
+            onDirectionsChange={handleDirectionsChange}
+            onPointClick={handleMarkerClick}
+            onMapClickWithAddress={handleMapClickWithAddress}
+            editingPointId={editingPoint?.id}
+            onPointDragEnd={handlePointDragEnd}
+            onMapIdle={handleMapIdle}
+          />
+        </div>
+
+        {/* ИНДИКАТОР ЗАГРУЗКИ */}
+        {isLoading && (
+          <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 bg-white px-4 py-2 rounded-full shadow-lg z-50 flex items-center gap-2 text-xs font-bold text-gray-600 animate-fade-in-up">
+            <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+            Загрузка...
+          </div>
+        )}
+
+        {/* МОДАЛКА РЕДАКТОРА */}
+        {editingPoint && (
+          <div className="absolute top-4 right-4 z-50 pointer-events-auto">
+            <PointEditor
+              point={editingPoint}
+              isNew={editingPoint.isNew}
+              onUpdate={(updated) => {
+                setEditingPoint(updated);
+                setVisiblePoints((prev) =>
+                  prev.map((p) => (p.id === updated.id ? updated : p))
+                );
+              }}
+              onSave={savePoint}
+              onCancel={() => setEditingPoint(null)}
+              onDelete={deletePoint}
             />
           </div>
+        )}
 
-          {/* ИНДИКАТОР ЗАГРУЗКИ */}
-          {isLoading && (
-            <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 bg-white px-4 py-2 rounded-full shadow-lg z-50 flex items-center gap-2 text-xs font-bold text-gray-600 animate-fade-in-up">
-              <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-              Загрузка...
-            </div>
-          )}
-
-          {/* МОДАЛКА РЕДАКТОРА */}
-          {editingPoint && (
-            <div className="absolute top-4 right-4 z-50 pointer-events-auto">
-              <PointEditor
-                point={editingPoint}
-                isNew={editingPoint.isNew}
-                onUpdate={(updated) => {
-                  setEditingPoint(updated);
-                  setVisiblePoints((prev) =>
-                    prev.map((p) => (p.id === updated.id ? updated : p))
-                  );
-                }}
-                onSave={savePoint}
-                onCancel={() => setEditingPoint(null)}
-                onDelete={deletePoint}
-              />
-            </div>
-          )}
-
-          {/* ИНФО КАРТОЧКА */}
-          {selectedPoint && !editingPoint && (
-            <div className="absolute top-4 right-4 z-20 pointer-events-auto w-96">
-              <ObstacleCard
-                data={selectedPoint}
-                onClose={() => setSelectedPoint(null)}
-              />
-              <button
-                onClick={() => {
-                  setMode('edit');
-                  setEditingPoint(selectedPoint);
-                  setSelectedPoint(null);
-                }}
-                className="mt-2 w-full bg-white text-gray-700 py-2 rounded shadow font-bold hover:bg-gray-50"
-              >
-                ✏️ Редактировать
-              </button>
-            </div>
-          )}
-        </div>
-      </main>
+        {/* ИНФО КАРТОЧКА */}
+        {selectedPoint && !editingPoint && (
+          <div className="absolute top-4 right-4 z-20 pointer-events-auto w-96">
+            <ObstacleCard
+              data={selectedPoint}
+              onClose={() => setSelectedPoint(null)}
+            />
+            <button
+              onClick={() => {
+                setMode('edit');
+                setEditingPoint(selectedPoint);
+                setSelectedPoint(null);
+              }}
+              className="mt-2 w-full bg-white text-gray-700 py-2 rounded shadow font-bold hover:bg-gray-50"
+            >
+              ✏️ Редактировать
+            </button>
+          </div>
+        )}
+      </div>
 
       {/* МОДАЛКА СОСТОЯНИЯ ТС */}
       {showVehicleStatus && (

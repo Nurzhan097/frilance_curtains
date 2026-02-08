@@ -18,12 +18,12 @@ const Sidebar = ({
 }) => {
   return (
       <div
-        className={`absolute top-0 left-0 h-screen z-10 transition-transform duration-300 ease-in-out transform ${
-          isCollapsed ? '-translate-x-full' : 'translate-x-0'
-        } w-[400px] bg-white shadow-2xl flex flex-col`}
+        className={`absolute top-4 left-4 z-10 transition-transform duration-300 ease-in-out transform ${
+          isCollapsed ? '-translate-x-[calc(100%+2rem)]' : 'translate-x-0'
+        } w-[400px] max-h-[96vh] bg-white shadow-2xl rounded-2xl flex flex-col overflow-hidden`}
       >
         {/* Хедер */}
-        <div className="p-4 border-b bg-white">
+        <div className="p-4 bg-white">
           <div className="flex items-center justify-between mb-4">
             <h1 className="text-xl font-bold text-gray-800">Logistic Map</h1>
             <button className="p-2 rounded-full hover:bg-gray-100">
@@ -39,7 +39,7 @@ const Sidebar = ({
         </div>
 
         {/* Контент */}
-        <div className="flex-1 overflow-y-auto" data-simplebar>
+        <div className="flex-1 overflow-y-auto" data-simplebar style={{ maskImage: 'linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 20px), transparent)' }}>
           {mode === 'nav' && (
             <div className="p-4 space-y-3">
               <div className="flex items-start gap-3">
@@ -99,7 +99,7 @@ const Sidebar = ({
         </div>
 
         {/* Футер */}
-        <div className="p-4 border-t bg-white">
+        <div className="p-4 bg-white">
           <button
             onClick={onShowVehicleStatus}
             className="w-full flex items-center justify-center gap-2 py-3 bg-gray-100 text-gray-700 rounded-lg font-bold hover:bg-gray-200 transition-colors"
