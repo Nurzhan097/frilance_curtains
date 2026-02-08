@@ -1,19 +1,16 @@
-// components/Map/BaseMap.jsx
-import React from 'react';
-import LeafletAdapter from './adapters/LeafletAdapter';
+import React, { forwardRef } from 'react';
 import GoogleAdapter from './adapters/GoogleAdapter';
+import LeafletAdapter from './adapters/LeafletAdapter'; // Если есть
 
-const BaseMap = ({ provider, markers, onMarkerClick, center, zoom }) => {
-  // Пропсы, которые мы передаем, одинаковы для обоих адаптеров!
-  const commonProps = { markers, onMarkerClick, center, zoom };
-
-  switch (provider) {
-    case 'google':
-      return <GoogleAdapter {...commonProps} />;
-    case 'osm':
-    default:
-      return <LeafletAdapter {...commonProps} />;
+// Оборачиваем в forwardRef
+const BaseMap = forwardRef((props, ref) => {
+  // Передаем ref в GoogleAdapter
+  if (props.provider === 'google') {
+    return <GoogleAdapter ref={ref} {...props} />;
   }
-};
+  
+  // Если используете Leaflet, ему тоже можно передать ref, если адаптер поддерживает
+  return <LeafletAdapter {...props} />;
+});
 
 export default BaseMap;

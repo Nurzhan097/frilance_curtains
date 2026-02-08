@@ -1,42 +1,43 @@
-// components/ObstacleInfo/ObstacleCard.jsx
 import React from 'react';
-import '@google/model-viewer'; // Импорт веб-компонента
+import { POINT_TYPES } from '../../utils/mockData';
 
 const ObstacleCard = ({ data, onClose }) => {
+  if (!data) return null;
+  const typeConfig = POINT_TYPES[data.type] || POINT_TYPES.pothole;
+
   return (
-    <div className="obstacle-card">
-      <button onClick={onClose} style={{float:'right'}}>x</button>
-      <h3>{data.title}</h3>
-      <h3>HELLO</h3>
-      
-      <div className="specs">
-        <p><strong>Тип:</strong> {data.type}</p>
-        <p><strong>Высота:</strong> <span style={{color: 'red'}}>{data.height}м</span></p>
+    <div className="bg-white rounded-xl shadow-lg border-l-4 overflow-hidden animate-fade-in" style={{ borderLeftColor: typeConfig.color }}>
+      {/* Шапка */}
+      <div className="p-4 flex justify-between items-start border-b bg-gray-50">
+        <div>
+          <h3 className="font-bold text-lg text-gray-800">{data.title || 'Без названия'}</h3>
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <span>{typeConfig.icon}</span>
+            <span>{typeConfig.label}</span>
+          </div>
+        </div>
+        <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
       </div>
 
-      {/* Блок 3D Модели */}
-      <div className="model-container">
-        {data.modelUrl ? (
-          <model-viewer
-            src={data.modelUrl}
-            alt="3D модель препятствия"
-            auto-rotate
-            camera-controls
-            ar // Включает AR на мобильных!
-            ar-modes="webxr scene-viewer quick-look"
-            style={{ width: '100%', height: '300px', backgroundColor: '#eee' }}
-          >
-            <div slot="poster">Загрузка 3D...</div>
-          </model-viewer>
-        ) : (
-          <div className="no-model">Нет 3D модели</div>
+      <div className="p-4">
+        {/* Фотография */}
+        {data.image && (
+          <div className="mb-4 rounded-lg overflow-hidden border border-gray-200 shadow-sm">
+            <img src={data.image} alt="Фото объекта" className="w-full h-40 object-cover" />
+          </div>
         )}
-      </div>
 
-      {/* Блок Фото */}
-      <div className="photo-container">
-        <h4>Фото с места:</h4>
-        <img src={data.photoUrl} alt="Препятствие" style={{width: '100%', borderRadius: '8px'}}/>
+        {/* Характеристики */}
+        {data.value && (
+          <div className="mb-3 inline-block bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-sm font-bold">
+             {typeConfig.field === 'height' ? `Высота: ${data.value}м` : 
+              typeConfig.field === 'weight' ? `Вес: ${data.value}т` : `Ширина: ${data.value}м`}
+          </div>
+        )}
+
+        <p className="text-sm text-gray-600 bg-gray-50 p-3 rounded border border-gray-100">
+          {data.description || "Нет описания"}
+        </p>
       </div>
     </div>
   );
