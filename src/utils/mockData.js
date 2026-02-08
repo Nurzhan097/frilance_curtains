@@ -10,25 +10,26 @@ const ICONS = {
 };
 
 export const POINT_TYPES = {
-  bridge: { label: 'Низкий мост', path: ICONS.bridge, color: '#D32F2F', field: 'height' },
-  weight: { label: 'Ограничение веса', path: ICONS.truck, color: '#F57F17', field: 'weight' },
-  narrow: { label: 'Узкий проезд', path: ICONS.narrow, color: '#1976D2', field: 'width' },
-  pothole: { label: 'Яма / Ремонт', path: ICONS.warning, color: '#5D4037', field: null },
-  parking: { label: 'Стоянка', path: ICONS.parking, color: '#388E3C', field: null },
+  bridge: { label: 'Низкий мост', icon: '🌉', path: ICONS.bridge, color: '#D32F2F', field: 'height' },
+  weight: { label: 'Ограничение веса', icon: '⚖️', path: ICONS.truck, color: '#F57F17', field: 'weight' },
+  narrow: { label: 'Узкий проезд', icon: '↔️', path: ICONS.narrow, color: '#1976D2', field: 'width' },
+  pothole: { label: 'Яма / Ремонт', icon: '🚧', path: ICONS.warning, color: '#5D4037', field: null },
+  parking: { label: 'Стоянка', icon: '🅿️', path: ICONS.parking, color: '#388E3C', field: null },
 };
 
-export const generateLogisticsPoints = (center, count = 30) => {
+export const generateLogisticsPoints = (center, count = 50) => {
   const types = Object.keys(POINT_TYPES);
   return Array.from({ length: count }).map((_, i) => {
     const typeKey = types[Math.floor(Math.random() * types.length)];
     return {
       id: `point-${i}`,
-      lat: center.lat + (Math.random() - 0.5) * 0.12,
-      lng: center.lng + (Math.random() - 0.5) * 0.20,
+      lat: center.lat + (Math.random() - 0.5) * 0.15,
+      lng: center.lng + (Math.random() - 0.5) * 0.25,
       type: typeKey,
       title: `${POINT_TYPES[typeKey].label} №${i + 1}`,
-      description: 'Проверено',
-      value: POINT_TYPES[typeKey].field ? (3 + Math.random() * 5).toFixed(1) : null
+      description: 'Объект проверен службой логистики.',
+      value: POINT_TYPES[typeKey].field ? (3 + Math.random() * 5).toFixed(1) : null,
+      image: null // Место под base64 картинку
     };
   });
 };

@@ -19,9 +19,10 @@ const AxleLoadCalculator = () => {
   // Предположим, пустой прицеп давит на седло с силой:
   const [trailerKingpinTare, setTrailerKingpinTare] = useState(2000); 
 
-  // 3. Груз
-  const [cargoWeight, setCargoWeight] = useState(20000); // Вес груза (кг)
-  const [cargoDistFromKingpin, setCargoDistFromKingpin] = useState(3.0); // ЦТ груза от шкворня (м)
+  // 3. Груз (может быть несколько)
+  const [cargos, setCargos] = useState([
+    { id: 1, weight: 20000, distFromKingpin: 3.0 }
+  ]);
 
   // 4. Лимиты (для индикации перегруза, упрощенно РФ/ЕС)
   const limits = {
@@ -32,34 +33,21 @@ const AxleLoadCalculator = () => {
 
   // --- РАСЧЕТ ФИЗИКИ (Moments & Forces) ---
   const results = useMemo(() => {
+    // Агрегируем все грузы в один общий груз
+    const totalCargoWeight = cargos.reduce((sum, c) => sum + (c.weight || 0), 0);
+    const totalCargoMoment = cargos.reduce((sum, c) => sum + (c.weight || 0) * (c.distFromKingpin || 0), 0);
+    
+    // Находим общий центр тяжести всех грузов
+    const cargoDistFromKingpin = totalCargoWeight > 0 ? totalCargoMoment / totalCargoWeight : 0;
+
     // ШАГ 1: Баланс Полуприцепа (Находим нагрузку на Седло и Тележку прицепа)
-    // Принимаем точку вращения на осях прицепа.
-    // Момент от груза = Вес * Расстояние_до_осей
-    // Расстояние от груза до осей прицепа = (База_прицепа - Положение_груза)
-    
     const distCargoToTrailerAxles = trailerWheelbase - cargoDistFromKingpin;
-    
-    // Доля веса груза на Седло (Шкворень)
-    // Формула рычага: Force_Kingpin = Weight * (Dist_to_Axles / Wheelbase)
-    const cargoLoadOnKingpin = cargoWeight * (distCargoToTrailerAxles / trailerWheelbase);
-    
-    // Доля веса груза на Тележку прицепа
-    const cargoLoadOnTrailerAxles = cargoWeight - cargoLoadOnKingpin;
-
-    // Полная нагрузка на тележку прицепа = Тара + Груз
+    const cargoLoadOnKingpin = totalCargoWeight * (distCargoToTrailerAxles / trailerWheelbase);
+    const cargoLoadOnTrailerAxles = totalCargoWeight - cargoLoadOnKingpin;
     const totalTrailerAxleLoad = trailerTare + cargoLoadOnTrailerAxles;
-
-    // Полная нагрузка на Седло (N) = Тара_Шкворня + Груз_на_Шкворень
     const totalKingpinLoad = trailerKingpinTare + cargoLoadOnKingpin;
 
     // ШАГ 2: Баланс Тягача (Распределяем нагрузку от Седла на оси тягача)
-    // Седло давит вниз с силой totalKingpinLoad.
-    // Седло смещено на fifthWheelOffset ВПЕРЕД от задней оси.
-    
-    // Точка вращения - задняя ось тягача.
-    // Момент, создаваемый седлом = totalKingpinLoad * fifthWheelOffset
-    // Этот момент прижимает переднюю ось.
-    
     const addedLoadOnSteer = (totalKingpinLoad * fifthWheelOffset) / tractorWheelbase;
     const addedLoadOnDrive = totalKingpinLoad - addedLoadOnSteer;
 
@@ -72,7 +60,8 @@ const AxleLoadCalculator = () => {
       drive: finalDrive,
       trailer: totalTrailerAxleLoad,
       kingpin: totalKingpinLoad,
-      // Проверка на перегруз
+      totalCargoWeight: totalCargoWeight, // Для отображения
+      cargoDistFromKingpin: cargoDistFromKingpin, // Для отображения
       isSteerOver: finalSteer > limits.steer,
       isDriveOver: finalDrive > limits.drive,
       isTrailerOver: totalTrailerAxleLoad > limits.trailer
@@ -80,8 +69,24 @@ const AxleLoadCalculator = () => {
   }, [
     tractorWheelbase, fifthWheelOffset, steerTare, driveTare, 
     trailerWheelbase, trailerTare, trailerKingpinTare, 
-    cargoWeight, cargoDistFromKingpin
+    cargos // Зависимость от массива грузов
   ]);
+
+  // --- Функции для управления грузами ---
+  const handleCargoChange = (id, field, value) => {
+    setCargos(prev => prev.map(c => c.id === id ? { ...c, [field]: Number(value) } : c));
+  };
+
+  const addCargo = () => {
+    const newId = Date.now();
+    // Добавляем новый груз примерно в центре прицепа
+    setCargos(prev => [...prev, { id: newId, weight: 0, distFromKingpin: trailerWheelbase / 2 }]);
+  };
+
+  const removeCargo = (id) => {
+    setCargos(prev => prev.filter(c => c.id !== id));
+  };
+
 
   // Хелпер для форматирования кг в тонны
   const toTons = (kg) => (kg / 1000).toFixed(2);
@@ -107,13 +112,11 @@ const AxleLoadCalculator = () => {
           <div className="bg-white p-6 rounded-xl shadow h-96 relative border border-slate-200 overflow-hidden select-none">
             <h3 className="text-lg font-semibold mb-4 text-gray-400 absolute top-4 left-6">Схема загрузки</h3>
             
-            {/* Контейнер для SVG/CSS графики */}
             <div className="absolute bottom-20 left-10 w-full h-40 flex items-end">
               
-              {/* 1. ТЯГАЧ (Кабина) */}
+              {/* 1. ТЯГАЧ */}
               <div className="relative h-32 w-24 bg-blue-600 rounded-lg z-10 mr-1">
                  <div className="absolute bottom-0 left-2 w-16 h-16 bg-gray-800 rounded-full border-4 border-gray-600 translate-y-1/2"></div>
-                 {/* Нагрузка передняя */}
                  <div className={`absolute -bottom-16 left-2 w-20 text-center font-bold ${results.isSteerOver ? 'text-red-600 bg-red-100' : 'text-slate-700'}`}>
                     {toTons(results.steer)} т
                  </div>
@@ -121,14 +124,11 @@ const AxleLoadCalculator = () => {
 
               {/* Шасси тягача */}
               <div className="relative h-4 w-32 bg-gray-700 mb-8 -ml-2">
-                 {/* Задние колеса тягача */}
                  <div className="absolute bottom-0 right-2 w-16 h-16 bg-gray-800 rounded-full border-4 border-gray-600 translate-y-1/2"></div>
-                 {/* Седло */}
                  <div 
                     className="absolute bottom-full right-8 w-8 h-4 bg-black"
-                    style={{ right: `${(fifthWheelOffset / tractorWheelbase) * 100}%` }} // Условно
+                    style={{ right: `${(fifthWheelOffset / tractorWheelbase) * 100}%` }}
                  ></div>
-                 {/* Нагрузка задняя */}
                  <div className={`absolute -bottom-8 right-0 w-20 text-center font-bold ${results.isDriveOver ? 'text-red-600 bg-red-100' : 'text-slate-700'}`}>
                     {toTons(results.drive)} т
                  </div>
@@ -136,25 +136,35 @@ const AxleLoadCalculator = () => {
 
               {/* 2. ПОЛУПРИЦЕП */}
               <div className="relative h-4 bg-gray-400 -ml-8 mb-12" style={{ width: '400px' }}>
-                 {/* Платформа */}
                  <div className="absolute bottom-full left-0 w-full h-2 bg-gray-500"></div>
-                 
-                 {/* Колеса прицепа (Тележка) */}
                  <div className="absolute bottom-0 right-10 w-16 h-16 bg-gray-800 rounded-full border-4 border-gray-600 translate-y-1/2"></div>
                  <div className="absolute bottom-0 right-28 w-16 h-16 bg-gray-800 rounded-full border-4 border-gray-600 translate-y-1/2"></div>
                  
-                 {/* ГРУЗ (Двигается) */}
-                 <div 
-                    className="absolute bottom-full h-24 bg-orange-500 opacity-90 border-2 border-orange-700 flex items-center justify-center text-white font-bold shadow-lg transition-all duration-75 cursor-ew-resize"
-                    style={{
-                      width: '100px', // Условная ширина
-                      left: `${(cargoDistFromKingpin / trailerWheelbase) * 280}px` // Масштабирование перемещения
-                    }}
-                 >
-                   {toTons(cargoWeight)}т
-                 </div>
+                 {/* Рендерим все грузы */}
+                 {cargos.map((cargo, index) => (
+                    <div 
+                        key={cargo.id}
+                        className="absolute bottom-full h-16 bg-orange-500 opacity-80 border-2 border-orange-700 flex items-center justify-center text-white font-bold shadow-lg"
+                        style={{
+                          width: `${Math.max(20, (cargo.weight / results.totalCargoWeight) * 100)}%`,
+                          left: `${(cargo.distFromKingpin / trailerWheelbase) * 280}px`,
+                          zIndex: 10 + index
+                        }}
+                    >
+                      {toTons(cargo.weight)}т
+                    </div>
+                 ))}
+                 
+                 {/* Общий центр тяжести (декоративно) */}
+                 {results.totalCargoWeight > 0 && (
+                    <div 
+                      className="absolute bottom-[-10px] w-2 h-2 bg-red-500 rounded-full"
+                      style={{ left: `${(results.cargoDistFromKingpin / trailerWheelbase) * 280}px`}}
+                      title={`Общий ЦТ грузов: ${results.cargoDistFromKingpin.toFixed(2)} м`}
+                    ></div>
+                 )}
 
-                 {/* Нагрузка прицепа */}
+
                  <div className={`absolute -bottom-4 right-16 w-24 text-center font-bold ${results.isTrailerOver ? 'text-red-600 bg-red-100' : 'text-slate-700'}`}>
                     {toTons(results.trailer)} т
                  </div>
@@ -162,7 +172,6 @@ const AxleLoadCalculator = () => {
 
             </div>
 
-            {/* Линейка расстояний (Декор) */}
             <div className="absolute bottom-10 left-10 right-10 border-t border-gray-300 flex justify-between text-xs text-gray-400 pt-1">
                <span>Бампер</span>
                <span>Седло</span>
@@ -170,26 +179,10 @@ const AxleLoadCalculator = () => {
             </div>
           </div>
 
-          {/* ИНФО-ПАНЕЛЬ РЕЗУЛЬТАТОВ */}
           <div className="grid grid-cols-3 gap-4">
-             <ResultCard 
-                title="Ось 1 (Рулевая)" 
-                value={results.steer} 
-                limit={limits.steer} 
-                isOver={results.isSteerOver} 
-             />
-             <ResultCard 
-                title="Ось 2 (Ведущая)" 
-                value={results.drive} 
-                limit={limits.drive} 
-                isOver={results.isDriveOver} 
-             />
-             <ResultCard 
-                title="Тележка п/прицепа" 
-                value={results.trailer} 
-                limit={limits.trailer} 
-                isOver={results.isTrailerOver} 
-             />
+             <ResultCard title="Ось 1 (Рулевая)" value={results.steer} limit={limits.steer} isOver={results.isSteerOver} />
+             <ResultCard title="Ось 2 (Ведущая)" value={results.drive} limit={limits.drive} isOver={results.isDriveOver} />
+             <ResultCard title="Тележка п/прицепа" value={results.trailer} limit={limits.trailer} isOver={results.isTrailerOver} />
           </div>
         </div>
 
@@ -199,42 +192,52 @@ const AxleLoadCalculator = () => {
 
           <div className="space-y-6">
             
-            {/* БЛОК ГРУЗА */}
+            {/* БЛОК ГРУЗОВ */}
             <div className="bg-orange-50 p-4 rounded-lg border border-orange-100">
-              <h3 className="font-semibold text-orange-800 mb-3">📦 Груз</h3>
-              
-              <div className="mb-4">
-                <label className="block text-sm text-gray-600 mb-1">Вес груза (кг)</label>
-                <input 
-                  type="number" 
-                  value={cargoWeight}
-                  onChange={(e) => setCargoWeight(Number(e.target.value))}
-                  className="w-full border rounded p-2 text-lg font-mono"
-                />
+              <div className="flex justify-between items-center mb-3">
+                <h3 className="font-semibold text-orange-800">📦 Грузы</h3>
+                <button onClick={addCargo} className="px-3 py-1 bg-green-500 text-white rounded-full text-xs font-bold hover:bg-green-600">+</button>
               </div>
-
-              <div>
-                <label className="block text-sm text-gray-600 mb-1">
-                  От шкворня до ЦТ груза (м): <span className="font-bold text-orange-600">{cargoDistFromKingpin.toFixed(2)}</span>
-                </label>
-                <input 
-                  type="range" 
-                  min="0" max="13.6" step="0.1"
-                  value={cargoDistFromKingpin}
-                  onChange={(e) => setCargoDistFromKingpin(Number(e.target.value))}
-                  className="w-full accent-orange-500 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
-                />
-                <div className="flex justify-between text-xs text-gray-400 mt-1">
-                  <span>Шкворень</span>
-                  <span>Задний борт</span>
-                </div>
+              
+              <div className="space-y-3 max-h-48 overflow-y-auto pr-2">
+                {cargos.map((cargo, index) => (
+                  <div key={cargo.id} className="p-2 bg-white rounded shadow-sm border border-orange-200 relative">
+                     <button onClick={() => removeCargo(cargo.id)} className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full text-xs font-bold">×</button>
+                     <div className="text-xs font-bold text-gray-500 mb-1">Груз #{index + 1}</div>
+                     <div className="flex gap-2">
+                       <div>
+                         <label className="block text-xs text-gray-600">Вес (кг)</label>
+                         <input 
+                           type="number" 
+                           value={cargo.weight}
+                           onChange={(e) => handleCargoChange(cargo.id, 'weight', e.target.value)}
+                           className="w-full border rounded p-1 text-sm font-mono"
+                         />
+                       </div>
+                       <div>
+                         <label className="block text-xs text-gray-600">Позиция (м)</label>
+                         <input 
+                           type="number"
+                           step="0.1"
+                           value={cargo.distFromKingpin}
+                           onChange={(e) => handleCargoChange(cargo.id, 'distFromKingpin', e.target.value)}
+                           className="w-full border rounded p-1 text-sm font-mono"
+                         />
+                       </div>
+                     </div>
+                  </div>
+                ))}
+              </div>
+              {cargos.length === 0 && <div className="text-center text-xs text-gray-500 py-4">Нажмите "+", чтобы добавить груз</div>}
+              
+              <div className="mt-3 pt-3 border-t border-orange-200 text-sm font-bold text-right">
+                 Общий вес груза: {toTons(results.totalCargoWeight)} т
               </div>
             </div>
 
             {/* БЛОК ГЕОМЕТРИИ */}
             <div>
               <h3 className="font-semibold text-slate-700 mb-3">📏 Геометрия (м)</h3>
-              
               <div className="grid grid-cols-2 gap-3 mb-3">
                  <div>
                     <label className="text-xs text-gray-500">База тягача</label>
@@ -251,7 +254,7 @@ const AxleLoadCalculator = () => {
               </div>
             </div>
 
-            {/* БЛОК ТАРЫ (Свернут для простоты, можно развернуть) */}
+            {/* БЛОК ТАРЫ */}
             <div className="pt-4 border-t">
               <h3 className="font-semibold text-slate-700 mb-3">⚖️ Веса тары (кг)</h3>
               <div className="grid grid-cols-2 gap-2 text-sm">
